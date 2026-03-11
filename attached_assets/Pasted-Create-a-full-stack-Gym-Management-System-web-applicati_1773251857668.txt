@@ -1,0 +1,102 @@
+Create a full-stack Gym Management System web application.
+Tech Stack:
+
+Frontend: HTML, CSS, JavaScript
+Backend: Node.js with Express.js
+Database: MongoDB with Mongoose
+Architecture: MVC structure
+
+System Description:
+This system is used by gym administrators to manage members, trainers, attendance, and workout schedules.
+User Roles:
+
+Admin
+Trainer
+Member
+
+Authentication:
+
+Login system for Admin and Trainers
+JWT-based authentication
+Secure password hashing with bcrypt
+
+Modules Required:
+
+Admin Dashboard
+
+Display total members
+Display total trainers
+Display attendance summary
+Show quick statistics cards
+
+
+Member Management — Admin can:
+
+Add, update, delete, and view all members
+Fields: Name, Age, Gender, Phone, Membership Plan, Join Date
+
+
+Trainer Management — Admin can:
+
+Add, update, delete, and assign trainers to members
+Fields: Name, Specialization, Phone, Experience
+
+
+Attendance Management
+
+Admin can mark attendance and view attendance history
+Members can view their own attendance records
+
+
+Workout Schedule Management — Admin can:
+
+Assign workout schedules to members
+Fields: Exercise Name, Sets, Reps, Assigned Trainer, Schedule Date
+
+
+Report Generation — Admin can:
+
+Generate and view attendance reports
+Generate and view membership reports
+
+
+Trainer Panel — Trainer can:
+
+Login
+View assigned members
+View workout schedules
+
+
+Member Panel — Member can:
+
+View personal details
+View workout schedule
+View attendance records
+
+
+
+Database Collections:
+
+Users
+Members
+Trainers
+Attendance
+WorkoutSchedules
+
+Additional Requirements:
+
+Responsive UI with clean dashboard layout
+REST API structure
+Full CRUD operations for all modules
+MongoDB Atlas connection ready
+Proper folder structure (routes, controllers, models, middleware)
+No payment integration required
+System should support up to 1000 members efficiently
+Response time should be within 2 seconds for all user actions
+
+Generate:
+
+Complete backend API
+All frontend pages
+MongoDB schemas
+Step-by-step instructions to run the project locally on Replit
