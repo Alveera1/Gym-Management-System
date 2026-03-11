@@ -6,7 +6,8 @@ import {
   UserCheck, 
   UserX, 
   Activity, 
-  AlertTriangle 
+  AlertTriangle,
+  ClipboardCheck
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
