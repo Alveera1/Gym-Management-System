@@ -1,0 +1,19 @@
+packages:
+  "recharts": "Used for visualizing membership distribution and attendance trends in the reports dashboard"
+  "date-fns": "Essential for formatting and manipulating dates consistently across forms and tables"
+  "framer-motion": "Provides fluid, premium page transitions and interactive micro-animations for cards and buttons"
+  "@hookform/resolvers": "Required to connect Zod schema validation to react-hook-form"
+  "react-hook-form": "Manages complex form state and validation for creating entities"
+
+images:
+  - path: "artifacts/gym-management/public/images/login-bg.png"
+    description: "Dark, moody fitness gym lighting, abstract geometric shapes, neon cyan and deep blue accents, highly cinematic, premium feel, modern fitness equipment faintly visible in background"
+    aspect_ratio: "16:9"
+  - path: "artifacts/gym-management/public/images/logo-icon.png"
+    description: "Minimalist modern geometric gym logo, letter G subtly shaped like a glowing neon cyan dumbbell on a solid dark transparent background, clean vector style"
+    aspect_ratio: "1:1"
+
+notes:
+  - "Authentication JWT token is stored in localStorage as 'gym_token'"
+  - "Global fetch is intercepted to inject the Authorization Bearer header automatically for all @workspace/api-client-react hooks"
+  - "Relies on API endpoints matching the provided OpenAPI specification"
