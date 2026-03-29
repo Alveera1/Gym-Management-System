@@ -262,9 +262,6 @@ Plan → Develop → Test → Improve → Repeat
 
 ---
 
-## 📜 License
-
-This project is for educational purposes.
 
 ---
 
