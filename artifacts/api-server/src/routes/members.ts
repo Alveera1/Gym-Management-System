@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { membersTable, trainersTable } from "@workspace/db/schema";
-import { eq, ilike, and, sql } from "drizzle-orm";
+import { eq, ilike, and } from "drizzle-orm";
 import { authenticate } from "../middleware/auth.js";
 import { CreateMemberBody, UpdateMemberBody } from "@workspace/api-zod";
 
@@ -9,11 +9,16 @@ const router = Router();
 
 router.get("/", authenticate, async (req, res) => {
   try {
-    const { search, plan } = req.query as { search?: string; plan?: string };
+    const { search, plan, trainerId } = req.query as {
+      search?: string;
+      plan?: string;
+      trainerId?: string;
+    };
 
     const conditions = [];
     if (search) conditions.push(ilike(membersTable.name, `%${search}%`));
     if (plan) conditions.push(eq(membersTable.membershipPlan, plan as "basic" | "standard" | "premium"));
+    if (trainerId) conditions.push(eq(membersTable.assignedTrainerId, parseInt(trainerId)));
 
     const rows = await db
       .select({
@@ -42,7 +47,11 @@ router.get("/", authenticate, async (req, res) => {
 
 router.post("/", authenticate, async (req, res) => {
   try {
-    const body = CreateMemberBody.parse(req.body);
+    const body = CreateMemberBody.parse({
+      ...req.body,
+      joinDate: new Date(req.body.joinDate),
+    });
+
     const [member] = await db.insert(membersTable).values({
       name: body.name,
       age: body.age,
@@ -100,7 +109,12 @@ router.get("/:id", authenticate, async (req, res) => {
 router.put("/:id", authenticate, async (req, res) => {
   try {
     const id = parseInt(req.params.id);
-    const body = UpdateMemberBody.parse(req.body);
+
+    const body = UpdateMemberBody.parse({
+      ...req.body,
+      joinDate: new Date(req.body.joinDate),
+    });
+
     const [updated] = await db.update(membersTable).set({
       name: body.name,
       age: body.age,

@@ -8,6 +8,7 @@ export const userRoleEnum = pgEnum("user_role", ["admin", "trainer"]);
 export const usersTable = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
+  email: text("email").unique(),
   passwordHash: text("password_hash").notNull(),
   role: userRoleEnum("role").notNull(),
   name: text("name").notNull(),

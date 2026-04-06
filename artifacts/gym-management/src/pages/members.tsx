@@ -1,281 +1,294 @@
-import React, { useState } from 'react';
-import { useGetMembers, useCreateMember, useUpdateMember, useDeleteMember, getGetMembersQueryKey } from '@workspace/api-client-react';
-import type { Member, CreateMemberRequest } from '@workspace/api-client-react/src/generated/api.schemas';
-import { useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Edit2, Trash2, Dumbbell, Calendar, Phone } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { useToast } from '@/hooks/use-toast';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import React, { useState } from "react";
+import {
+  useGetMembers,
+  useCreateMember,
+  useUpdateMember,
+  useDeleteMember,
+  useGetTrainers,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+
+const PLANS = ["basic", "standard", "premium"] as const;
+const GENDERS = ["male", "female", "other"] as const;
+const STATUSES = ["active", "expired", "suspended"] as const;
+
+const defaultForm = {
+  name: "",
+  phone: "",
+  age: "",
+  gender: "male",
+  membershipPlan: "basic",
+  joinDate: new Date().toISOString().split("T")[0],
+  status: "active",
+  assignedTrainerId: "",
+};
 
 export default function Members() {
-  const [search, setSearch] = useState('');
-  const [planFilter, setPlanFilter] = useState('');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingMember, setEditingMember] = useState<Member | null>(null);
-  
   const queryClient = useQueryClient();
-  const { toast } = useToast();
+  const { data: members = [], isLoading } = useGetMembers();
+  const { data: trainers = [] } = useGetTrainers();
 
-  const { data: members, isLoading } = useGetMembers({
-    search: search || undefined,
-    plan: planFilter || undefined
-  });
+  const [form, setForm] = useState(defaultForm);
+  const [editingMember, setEditingMember] = useState<any>(null);
 
+  const set = (field: string, value: string) =>
+    setForm((prev) => ({ ...prev, [field]: value }));
+
+  // CREATE
   const createMutation = useCreateMember({
     mutation: {
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getGetMembersQueryKey() });
-        toast({ title: "Success", description: "Member created successfully." });
-        setIsModalOpen(false);
-        resetForm();
-      }
-    }
+        queryClient.invalidateQueries();
+        setForm(defaultForm);
+      },
+      onError: (err: any) => {
+        console.error("Create error:", err?.response?.data);
+        alert("Failed to add member. Check console for details.");
+      },
+    },
   });
 
+  // UPDATE
   const updateMutation = useUpdateMember({
     mutation: {
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getGetMembersQueryKey() });
-        toast({ title: "Success", description: "Member updated successfully." });
-        setIsModalOpen(false);
-        resetForm();
-      }
-    }
+        queryClient.invalidateQueries();
+        setEditingMember(null);
+        setForm(defaultForm);
+      },
+      onError: (err: any) => {
+        console.error("Update error:", err?.response?.data);
+        alert("Failed to update member.");
+      },
+    },
   });
 
+  // DELETE
   const deleteMutation = useDeleteMember({
     mutation: {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getGetMembersQueryKey() });
-        toast({ title: "Deleted", description: "Member removed successfully." });
-      }
+      onSuccess: () => queryClient.invalidateQueries(),
+    },
+  });
+
+  const buildPayload = () => ({
+    name: form.name,
+    phone: form.phone,
+    age: parseInt(form.age),
+    gender: form.gender as any,
+    membershipPlan: form.membershipPlan as any,
+    //joinDate: new Date(form.joinDate),
+    joinDate: form.joinDate, // just send the string "2026-03-29"
+    status: form.status as any,
+    assignedTrainerId: form.assignedTrainerId
+      ? parseInt(form.assignedTrainerId)
+      : undefined,
+  });
+
+  const handleAdd = () => {
+    if (!form.name || !form.phone || !form.age || !form.joinDate) {
+      alert("Please fill all required fields");
+      return;
     }
-  });
-
-  // Form State
-  const [formData, setFormData] = useState<CreateMemberRequest>({
-    name: '',
-    age: 25,
-    gender: 'male',
-    phone: '',
-    membershipPlan: 'basic',
-    joinDate: new Date().toISOString().split('T')[0],
-    status: 'active',
-  });
-
-  const resetForm = () => {
-    setEditingMember(null);
-    setFormData({
-      name: '', age: 25, gender: 'male', phone: '', membershipPlan: 'basic', joinDate: new Date().toISOString().split('T')[0], status: 'active',
-    });
+    const age = parseInt(form.age);
+    if (age < 1 || age > 100) {
+      alert("Please enter a valid age between 1 and 100");
+      return;
+    }
+    createMutation.mutate({ data: buildPayload() });
   };
 
-  const openEdit = (member: Member) => {
+  const handleEdit = (member: any) => {
     setEditingMember(member);
-    setFormData({
-      name: member.name,
-      age: member.age,
-      gender: member.gender,
-      phone: member.phone,
-      membershipPlan: member.membershipPlan,
-      joinDate: member.joinDate.split('T')[0],
-      status: member.status,
-      assignedTrainerId: member.assignedTrainerId
+    setForm({
+      name: member.name ?? "",
+      phone: member.phone ?? "",
+      age: String(member.age ?? ""),
+      gender: member.gender ?? "male",
+      membershipPlan: member.membershipPlan ?? "basic",
+      joinDate: member.joinDate?.split("T")[0] ?? new Date().toISOString().split("T")[0],
+      status: member.status ?? "active",
+      assignedTrainerId: member.assignedTrainerId ? String(member.assignedTrainerId) : "",
     });
-    setIsModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editingMember) {
-      updateMutation.mutate({ id: editingMember.id, data: formData });
-    } else {
-      createMutation.mutate({ data: formData });
-    }
+  const handleUpdate = () => {
+    updateMutation.mutate({
+      id: editingMember.id,
+      data: buildPayload(),
+    });
   };
 
-  const getPlanBadgeColor = (plan: string) => {
-    switch(plan) {
-      case 'premium': return 'bg-amber-500/20 text-amber-400 border-amber-500/30';
-      case 'standard': return 'bg-blue-500/20 text-blue-400 border-blue-500/30';
-      default: return 'bg-slate-500/20 text-slate-400 border-slate-500/30';
-    }
+  const handleDelete = (id: number) => {
+    if (!confirm("Delete this member?")) return;
+    deleteMutation.mutate({ id });
+  };
+
+  const handleCancel = () => {
+    setEditingMember(null);
+    setForm(defaultForm);
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-display font-bold text-white">Members</h1>
-          <p className="text-muted-foreground mt-1">Manage gym memberships and details.</p>
-        </div>
-        
-        <Dialog open={isModalOpen} onOpenChange={(open) => {
-          setIsModalOpen(open);
-          if (!open) resetForm();
-        }}>
-          <DialogTrigger asChild>
-            <Button className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl px-6">
-              <Plus className="w-5 h-5 mr-2" /> Add Member
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[500px] glass-panel border-white/10 rounded-2xl">
-            <DialogHeader>
-              <DialogTitle className="text-2xl font-display">{editingMember ? 'Edit Member' : 'New Member'}</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2 space-y-2">
-                  <label className="text-sm font-medium text-white/80">Full Name</label>
-                  <input required value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full bg-black/40 border border-white/10 rounded-xl py-2.5 px-4 text-white focus:border-primary outline-none" />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-white/80">Age</label>
-                  <input required type="number" value={formData.age} onChange={e => setFormData({...formData, age: Number(e.target.value)})} className="w-full bg-black/40 border border-white/10 rounded-xl py-2.5 px-4 text-white focus:border-primary outline-none" />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-white/80">Gender</label>
-                  <select value={formData.gender} onChange={e => setFormData({...formData, gender: e.target.value as any})} className="w-full bg-black/40 border border-white/10 rounded-xl py-2.5 px-4 text-white focus:border-primary outline-none appearance-none">
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="other">Other</option>
-                  </select>
-                </div>
-                <div className="col-span-2 space-y-2">
-                  <label className="text-sm font-medium text-white/80">Phone</label>
-                  <input required value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} className="w-full bg-black/40 border border-white/10 rounded-xl py-2.5 px-4 text-white focus:border-primary outline-none" />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-white/80">Plan</label>
-                  <select value={formData.membershipPlan} onChange={e => setFormData({...formData, membershipPlan: e.target.value as any})} className="w-full bg-black/40 border border-white/10 rounded-xl py-2.5 px-4 text-white focus:border-primary outline-none appearance-none">
-                    <option value="basic">Basic</option>
-                    <option value="standard">Standard</option>
-                    <option value="premium">Premium</option>
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-white/80">Status</label>
-                  <select value={formData.status} onChange={e => setFormData({...formData, status: e.target.value as any})} className="w-full bg-black/40 border border-white/10 rounded-xl py-2.5 px-4 text-white focus:border-primary outline-none appearance-none">
-                    <option value="active">Active</option>
-                    <option value="expired">Expired</option>
-                    <option value="suspended">Suspended</option>
-                  </select>
-                </div>
-                <div className="col-span-2 space-y-2">
-                  <label className="text-sm font-medium text-white/80">Join Date</label>
-                  <input required type="date" value={formData.joinDate} onChange={e => setFormData({...formData, joinDate: e.target.value})} className="w-full bg-black/40 border border-white/10 rounded-xl py-2.5 px-4 text-white focus:border-primary outline-none" />
-                </div>
-              </div>
-              <div className="pt-4 flex justify-end gap-3">
-                <Button type="button" variant="ghost" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} className="bg-primary text-primary-foreground">
-                  {editingMember ? 'Save Changes' : 'Create Member'}
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
-      </div>
+    <div className="space-y-6 p-4 sm:p-6">
 
-      <div className="flex flex-col sm:flex-row gap-4 mb-6">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-          <input 
-            type="text" 
-            placeholder="Search members..." 
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 bg-black/20 border border-white/5 rounded-xl text-white focus:outline-none focus:border-primary/50 transition-colors"
+      {/* HEADER */}
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">Members</h1>
+
+      {/* FORM */}
+      <div className="glass-panel p-6 rounded-2xl space-y-4">
+        <h2 className="text-white font-semibold text-lg">
+          {editingMember ? "Edit Member" : "Add Member"}
+        </h2>
+
+        {/* Row 1 */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <input
+            value={form.name}
+            onChange={(e) => set("name", e.target.value)}
+            placeholder="Name *"
+            className="w-full p-3 rounded bg-black/40 text-white"
+          />
+          <input
+            value={form.phone}
+            onChange={(e) => set("phone", e.target.value)}
+            placeholder="Phone *"
+            className="w-full p-3 rounded bg-black/40 text-white"
           />
         </div>
-        <select 
-          value={planFilter} 
-          onChange={(e) => setPlanFilter(e.target.value)}
-          className="bg-black/20 border border-white/5 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-primary/50 appearance-none min-w-[150px]"
+
+        {/* Row 2 */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <input
+            value={form.age}
+            onChange={(e) => set("age", e.target.value)}
+            placeholder="Age *"
+            type="number"
+            min="1"
+            max="100"
+            className="w-full p-3 rounded bg-black/40 text-white"
+          />
+          <input
+            value={form.joinDate}
+            onChange={(e) => set("joinDate", e.target.value)}
+            placeholder="Join Date *"
+            type="date"
+            className="w-full p-3 rounded bg-black/40 text-white"
+          />
+        </div>
+
+        {/* Row 3 */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <select
+            value={form.gender}
+            onChange={(e) => set("gender", e.target.value)}
+            className="w-full p-3 rounded bg-black/40 text-white"
+          >
+            {GENDERS.map((g) => (
+              <option key={g} value={g}>
+                {g.charAt(0).toUpperCase() + g.slice(1)}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={form.membershipPlan}
+            onChange={(e) => set("membershipPlan", e.target.value)}
+            className="w-full p-3 rounded bg-black/40 text-white"
+          >
+            {PLANS.map((p) => (
+              <option key={p} value={p}>
+                {p.charAt(0).toUpperCase() + p.slice(1)}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={form.status}
+            onChange={(e) => set("status", e.target.value)}
+            className="w-full p-3 rounded bg-black/40 text-white"
+          >
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s.charAt(0).toUpperCase() + s.slice(1)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Trainer Dropdown */}
+        <select
+          value={form.assignedTrainerId}
+          onChange={(e) => set("assignedTrainerId", e.target.value)}
+          className="w-full p-3 rounded bg-black/40 text-white"
         >
-          <option value="">All Plans</option>
-          <option value="basic">Basic</option>
-          <option value="standard">Standard</option>
-          <option value="premium">Premium</option>
+          <option value="">No Trainer (optional)</option>
+          {trainers.map((t: any) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
         </select>
+
+        {/* Buttons */}
+        {editingMember ? (
+          <div className="flex gap-3">
+            <button
+              onClick={handleUpdate}
+              disabled={updateMutation.isPending}
+              className="bg-green-500 px-4 py-2 rounded text-white disabled:opacity-50"
+            >
+              {updateMutation.isPending ? "Updating..." : "Update"}
+            </button>
+            <button onClick={handleCancel} className="text-red-400">
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={handleAdd}
+            disabled={createMutation.isPending}
+            className="bg-blue-500 px-4 py-2 rounded text-white disabled:opacity-50"
+          >
+            {createMutation.isPending ? "Adding..." : "Add Member"}
+          </button>
+        )}
       </div>
 
-      <div className="glass-panel rounded-2xl overflow-hidden">
+      {/* LIST */}
+      <div className="glass-panel p-6 rounded-2xl">
         {isLoading ? (
-          <div className="p-8 text-center text-muted-foreground">Loading members...</div>
+          <p className="text-white/50">Loading...</p>
+        ) : members.length === 0 ? (
+          <p className="text-white/50">No members yet</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-white/5 bg-white/[0.02]">
-                  <th className="p-4 font-medium text-white/70">Member</th>
-                  <th className="p-4 font-medium text-white/70">Plan</th>
-                  <th className="p-4 font-medium text-white/70">Status</th>
-                  <th className="p-4 font-medium text-white/70">Join Date</th>
-                  <th className="p-4 font-medium text-white/70 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {members?.length === 0 ? (
-                  <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">No members found.</td></tr>
-                ) : (
-                  members?.map(member => (
-                    <tr key={member.id} className="hover:bg-white/[0.02] transition-colors group">
-                      <td className="p-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/20 to-blue-500/20 border border-white/5 flex items-center justify-center text-primary font-bold">
-                            {member.name.charAt(0)}
-                          </div>
-                          <div>
-                            <div className="font-semibold text-white group-hover:text-primary transition-colors">{member.name}</div>
-                            <div className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
-                              <Phone className="w-3 h-3" /> {member.phone}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="p-4">
-                        <span className={`px-3 py-1 rounded-full text-xs font-semibold border uppercase tracking-wider ${getPlanBadgeColor(member.membershipPlan)}`}>
-                          {member.membershipPlan}
-                        </span>
-                      </td>
-                      <td className="p-4">
-                        <div className="flex items-center gap-2">
-                          <div className={`w-2 h-2 rounded-full ${member.status === 'active' ? 'bg-emerald-500' : member.status === 'expired' ? 'bg-amber-500' : 'bg-red-500'}`} />
-                          <span className="capitalize text-sm text-white/80">{member.status}</span>
-                        </div>
-                      </td>
-                      <td className="p-4 text-sm text-white/70">
-                        <div className="flex items-center gap-2">
-                          <Calendar className="w-4 h-4 text-muted-foreground" />
-                          {new Date(member.joinDate).toLocaleDateString()}
-                        </div>
-                      </td>
-                      <td className="p-4 text-right">
-                        <div className="flex justify-end gap-2">
-                          <button onClick={() => openEdit(member)} className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/70 hover:text-white transition-colors">
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button 
-                            onClick={() => {
-                              if (confirm('Are you sure you want to delete this member?')) {
-                                deleteMutation.mutate({ id: member.id });
-                              }
-                            }} 
-                            className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+          <div className="space-y-4">
+            {members.map((m: any) => (
+              <div
+                key={m.id}
+                className="flex justify-between items-center p-4 bg-white/5 rounded"
+              >
+                <div className="space-y-1">
+                  <p className="text-white font-medium">{m.name}</p>
+                  <p className="text-gray-400 text-sm">{m.phone} · Age {m.age}</p>
+                  <p className="text-gray-400 text-sm">
+                    {m.membershipPlan} · {m.status}
+                    {m.assignedTrainerName ? ` · Trainer: ${m.assignedTrainerName}` : ""}
+                  </p>
+                </div>
+                <div className="flex gap-3">
+                  <button onClick={() => handleEdit(m)} className="text-blue-400">
+                    Edit
+                  </button>
+                  <button onClick={() => handleDelete(m.id)} className="text-red-400">
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>
+
     </div>
   );
 }

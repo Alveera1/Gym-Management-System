@@ -2,17 +2,25 @@ import React, { useState } from 'react';
 import { useGetTrainers, useCreateTrainer, useUpdateTrainer, useDeleteTrainer, getGetTrainersQueryKey } from '@workspace/api-client-react';
 import type { Trainer, CreateTrainerRequest } from '@workspace/api-client-react/src/generated/api.schemas';
 import { useQueryClient } from '@tanstack/react-query';
-import { Plus, Edit2, Trash2, Dumbbell, Award, Users } from 'lucide-react';
+import { Plus, Edit2, Trash2, Dumbbell, Award, Users, KeyRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { useAuth } from '@/lib/auth-context';
 
 export default function Trainers() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTrainer, setEditingTrainer] = useState<Trainer | null>(null);
-  
+
+  // ✅ Login account modal state
+  const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [selectedTrainer, setSelectedTrainer] = useState<Trainer | null>(null);
+  const [loginForm, setLoginForm] = useState({ email: "", password: "" });
+  const [loginLoading, setLoginLoading] = useState(false);
+
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { user } = useAuth();
 
   const { data: trainers, isLoading } = useGetTrainers();
 
@@ -79,6 +87,43 @@ export default function Trainers() {
     }
   };
 
+  // ✅ Create login account for trainer
+  const handleCreateLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTrainer) return;
+    setLoginLoading(true);
+    try {
+      const token = localStorage.getItem("gym_token");
+      const res = await fetch("http://localhost:8080/api/auth/create-trainer-account", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          email: loginForm.email,
+          password: loginForm.password,
+          trainerId: selectedTrainer.id,
+          name: selectedTrainer.name,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        toast({ variant: "destructive", title: "Error", description: data.error });
+      } else {
+        toast({ title: "✅ Login Created!", description: `${selectedTrainer.name} can now log in with ${loginForm.email}` });
+        setLoginModalOpen(false);
+        setLoginForm({ email: "", password: "" });
+      }
+    } catch (err) {
+      toast({ variant: "destructive", title: "Error", description: "Something went wrong." });
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center gap-4">
@@ -86,7 +131,7 @@ export default function Trainers() {
           <h1 className="text-3xl font-display font-bold text-white">Trainers</h1>
           <p className="text-muted-foreground mt-1">Manage fitness staff and specialists.</p>
         </div>
-        
+
         <Dialog open={isModalOpen} onOpenChange={(open) => {
           setIsModalOpen(open);
           if (!open) resetForm();
@@ -132,6 +177,52 @@ export default function Trainers() {
         </Dialog>
       </div>
 
+      {/* ✅ Create Login Modal */}
+      <Dialog open={loginModalOpen} onOpenChange={(open) => {
+        setLoginModalOpen(open);
+        if (!open) setLoginForm({ email: "", password: "" });
+      }}>
+        <DialogContent className="sm:max-w-[400px] glass-panel border-white/10 rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-display">
+              Create Login for {selectedTrainer?.name}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleCreateLogin} className="space-y-4 mt-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-white/80">Email</label>
+              <input
+                required
+                type="email"
+                value={loginForm.email}
+                onChange={e => setLoginForm({ ...loginForm, email: e.target.value })}
+                className="w-full bg-black/40 border border-white/10 rounded-xl py-2.5 px-4 text-white focus:border-primary outline-none"
+                placeholder="trainer@email.com"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-white/80">Password</label>
+              <input
+                required
+                type="password"
+                value={loginForm.password}
+                onChange={e => setLoginForm({ ...loginForm, password: e.target.value })}
+                className="w-full bg-black/40 border border-white/10 rounded-xl py-2.5 px-4 text-white focus:border-primary outline-none"
+                placeholder="Min 6 characters"
+                minLength={6}
+              />
+            </div>
+            <div className="pt-2 flex justify-end gap-3">
+              <Button type="button" variant="ghost" onClick={() => setLoginModalOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={loginLoading} className="bg-primary text-primary-foreground">
+                {loginLoading ? "Creating..." : "Create Login"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* TRAINER CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {isLoading ? (
           <div className="col-span-full p-8 text-center text-muted-foreground">Loading trainers...</div>
@@ -141,19 +232,32 @@ export default function Trainers() {
           trainers?.map(trainer => (
             <div key={trainer.id} className="glass-panel p-6 rounded-2xl relative group">
               <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+
+                {/* ✅ Create Login button */}
+                <button
+                  onClick={() => {
+                    setSelectedTrainer(trainer);
+                    setLoginModalOpen(true);
+                  }}
+                  className="p-2 rounded-lg bg-black/40 hover:bg-green-500/20 text-white/70 hover:text-green-400 transition-colors backdrop-blur-sm"
+                  title="Create Login Account"
+                >
+                  <KeyRound className="w-4 h-4" />
+                </button>
+
                 <button onClick={() => openEdit(trainer)} className="p-2 rounded-lg bg-black/40 hover:bg-primary/20 text-white/70 hover:text-primary transition-colors backdrop-blur-sm">
                   <Edit2 className="w-4 h-4" />
                 </button>
-                <button 
+                <button
                   onClick={() => {
                     if (confirm('Delete this trainer?')) deleteMutation.mutate({ id: trainer.id });
-                  }} 
+                  }}
                   className="p-2 rounded-lg bg-black/40 hover:bg-red-500/20 text-white/70 hover:text-red-400 transition-colors backdrop-blur-sm"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
-              
+
               <div className="flex items-center gap-4 mb-6">
                 <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-primary/20 border border-primary/20 flex items-center justify-center text-2xl font-bold text-white shadow-lg">
                   {trainer.name.charAt(0)}
@@ -165,7 +269,7 @@ export default function Trainers() {
                   </p>
                 </div>
               </div>
-              
+
               <div className="grid grid-cols-2 gap-4 pt-4 border-t border-white/5">
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Experience</p>

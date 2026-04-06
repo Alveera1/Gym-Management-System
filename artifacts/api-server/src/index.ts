@@ -1,3 +1,4 @@
+import attendanceRoutes from "./routes/attendance";
 import dotenv from "dotenv";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -24,3 +25,4 @@ if (Number.isNaN(port) || port <= 0) {
 app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
 });
+app.use("/attendance", attendanceRoutes);

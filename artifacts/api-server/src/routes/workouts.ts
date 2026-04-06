@@ -42,7 +42,12 @@ router.get("/", authenticate, async (req, res) => {
 
 router.post("/", authenticate, async (req, res) => {
   try {
-    const body = CreateWorkoutBody.parse(req.body);
+    // ✅ Convert scheduleDate string to Date before parsing
+    const body = CreateWorkoutBody.parse({
+      ...req.body,
+      scheduleDate: new Date(req.body.scheduleDate),
+    });
+
     const [record] = await db.insert(workoutSchedulesTable).values({
       memberId: body.memberId,
       trainerId: body.trainerId ?? null,
@@ -63,7 +68,13 @@ router.post("/", authenticate, async (req, res) => {
 router.put("/:id", authenticate, async (req, res) => {
   try {
     const id = parseInt(req.params.id);
-    const body = UpdateWorkoutBody.parse(req.body);
+
+    // ✅ Convert scheduleDate string to Date before parsing
+    const body = UpdateWorkoutBody.parse({
+      ...req.body,
+      scheduleDate: new Date(req.body.scheduleDate),
+    });
+
     await db.update(workoutSchedulesTable).set({
       memberId: body.memberId,
       trainerId: body.trainerId ?? null,

@@ -7,7 +7,8 @@ import {
   UserX, 
   Activity, 
   AlertTriangle,
-  ClipboardCheck
+  ClipboardCheck,
+  BarChart2
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -34,7 +35,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-display font-bold text-white">Overview Overview</h1>
+        <h1 className="text-3xl font-display font-bold text-white">Overview</h1>
         <p className="text-muted-foreground mt-1">Welcome back. Here's what's happening at NeonFit today.</p>
       </div>
 
@@ -81,6 +82,18 @@ export default function Dashboard() {
                 <ClipboardCheck className="w-5 h-5 text-emerald-400" />
               </div>
               <span className="font-medium text-sm text-white/80">Mark Attendance</span>
+            </a>
+            <a href="/trainers" className="p-4 rounded-xl bg-white/5 border border-white/5 hover:bg-violet-500/10 hover:border-violet-500/30 transition-all text-center flex flex-col items-center gap-3 group">
+              <div className="w-10 h-10 rounded-full bg-violet-500/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <Dumbbell className="w-5 h-5 text-violet-400" />
+              </div>
+              <span className="font-medium text-sm text-white/80">Manage Trainers</span>
+            </a>
+            <a href="/reports" className="p-4 rounded-xl bg-white/5 border border-white/5 hover:bg-amber-500/10 hover:border-amber-500/30 transition-all text-center flex flex-col items-center gap-3 group">
+              <div className="w-10 h-10 rounded-full bg-amber-500/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <BarChart2 className="w-5 h-5 text-amber-400" />
+              </div>
+              <span className="font-medium text-sm text-white/80">View Reports</span>
             </a>
           </div>
         </div>

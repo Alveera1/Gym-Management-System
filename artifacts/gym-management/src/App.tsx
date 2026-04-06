@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from "./lib/auth-context";
 
 import AppLayout from "./components/layout/AppLayout";
 import Login from "./pages/login";
+import Signup from "./pages/signup";
 import Dashboard from "./pages/dashboard";
 import Members from "./pages/members";
 import Trainers from "./pages/trainers";
@@ -62,10 +63,19 @@ function LoginRoute() {
   return <Login />;
 }
 
+function SignupRoute() {
+  const { isAuthenticated, user } = useAuth();
+  if (isAuthenticated) {
+    return <Redirect to={user?.role === "admin" ? "/dashboard" : "/trainer-panel"} />;
+  }
+  return <Signup />;
+}
+
 function Router() {
   return (
     <Switch>
       <Route path="/login" component={LoginRoute} />
+      <Route path="/signup" component={SignupRoute} />
       <Route path="/">
         <Redirect to="/dashboard" />
       </Route>
@@ -85,8 +95,8 @@ function Router() {
         <ProtectedRoute component={Reports} roles={["admin"]} />
       </Route>
       <Route path="/workouts">
-        <ProtectedRoute component={Workouts} roles={["admin", "trainer"]} />
-      </Route>
+  <ProtectedRoute component={Workouts} roles={["admin", "trainer"]} />
+</Route>
       <Route path="/trainer-panel">
         <ProtectedRoute component={TrainerPanel} roles={["trainer"]} />
       </Route>
